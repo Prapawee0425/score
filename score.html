@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ระบบเก็บคะแนน (User / Admin)</title>
+  <style>
+    :root {
+      --bg: #f3f6fb;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --pos: #15803d;
+      --pos-bg: #dcfce7;
+      --neg: #b91c1c;
+      --neg-bg: #fee2e2;
+      --admin-bg: #fef3c7;
+      --admin-text: #92400e;
+      --shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Noto Sans Thai", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #e0e7ff 0%, var(--bg) 45%);
+      color: var(--text);
+      padding: 28px 16px 64px;
+    }
+    .app { max-width: 1060px; margin: 0 auto; }
+    .header {
+      display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: center;
+      margin-bottom: 14px;
+    }
+    .header h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
+    .header p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+    .role-bar {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 10px 14px; box-shadow: var(--shadow);
+      display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
+      margin-bottom: 18px;
+    }
+    .role-pill {
+      display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px;
+      border-radius: 999px; font-size: 13px; font-weight: 700;
+    }
+    .role-pill.admin { background: var(--admin-bg); color: var(--admin-text); }
+    .role-pill.user { background: #e0f2fe; color: #0369a1; }
+    .stats { display: flex; gap: 10px; flex-wrap: wrap; }
+    .stat-pill {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+      padding: 8px 14px; font-size: 13px; box-shadow: var(--shadow);
+    }
+    .grid { display: grid; grid-template-columns: 1.18fr 0.82fr; gap: 16px; align-items: start; }
+    @media (max-width: 840px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 20px; box-shadow: var(--shadow); margin-bottom: 16px;
+    }
+    .card-title { font-size: 16px; font-weight: 700; margin: 0 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    input, select, button {
+      font-family: inherit; font-size: 15px; border-radius: 10px; border: 1px solid var(--border);
+      padding: 10px 12px; outline: none; transition: border-color .15s, box-shadow .15s, transform .05s;
+    }
+    input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
+    button { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: 600; cursor: pointer; }
+    button:hover { background: var(--primary-hover); }
+    button:active { transform: translateY(1px); }
+    button.ghost { background: var(--surface); color: var(--text); border-color: var(--border); }
+    button.ghost:hover { background: var(--surface-2); }
+    button.danger { background: #dc2626; border-color: #dc2626; }
+    button.danger:hover { background: #b91c1c; }
+    button.sm { padding: 5px 9px; font-size: 13px; border-radius: 8px; }
+
+    .form-grid { display: grid; grid-template-columns: 1.3fr 0.8fr; gap: 12px; }
+    .form-full { grid-column: 1 / -1; }
+    @media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } }
+
+    .lookup-box {
+      background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
+      border: 1px solid #bfdbfe; border-radius: 14px; padding: 16px;
+    }
+    .lookup-row { display: flex; gap: 8px; }
+    .lookup-row input { flex: 1; background: #fff; }
+    .lookup-result {
+      margin-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding-top: 12px; border-top: 1px dashed #cbd5e1;
+    }
+    .score-big { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .pos { color: var(--pos); }
+    .neg { color: var(--neg); }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .badge.pos { background: var(--pos-bg); color: var(--pos); }
+    .badge.neg { background: var(--neg-bg); color: var(--neg); }
+
+    .roster-bar { gap: 8px; margin-bottom: 12px; }
+    .roster-bar input { flex: 1; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 132px; overflow: auto; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px; background: var(--surface-2);
+      border: 1px solid var(--border); border-radius: 999px; padding: 5px 10px; font-size: 13px; cursor: pointer;
+    }
+    .chip:hover { border-color: var(--primary); color: var(--primary); }
+    .chip .act { color: var(--muted); font-weight: 700; padding: 0 2px; }
+    .chip .act.edit:hover { color: var(--primary); }
+    .chip .act.del:hover { color: #dc2626; }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+    th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+    .bar-wrap { width: 100px; height: 7px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 4px; margin-left: auto; }
+    .bar-fill { height: 100%; background: var(--primary); border-radius: 999px; }
+    .actions { display: flex; gap: 4px; justify-content: flex-end; flex-wrap: wrap; }
+    .muted { color: var(--muted); font-size: 13px; }
+
+    .admin-only { display: none; }
+    .admin-flex { display: none; }
+    body.is-admin .admin-only { display: inline-flex; align-items: center; justify-content: center; }
+    body.is-admin .admin-flex { display: flex; }
+
+    .log-item {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+      padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 14px;
+    }
+    .log-item:last-child { border-bottom: 0; }
+    .log-note { color: var(--muted); font-size: 13px; margin-top: 2px; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 999;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      width: 100%; max-width: 390px; padding: 22px; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+    }
+    .err-text { color: #dc2626; font-size: 13px; margin: -4px 0 12px; min-height: 18px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div>
+        <h1>ระบบเก็บคะแนน</h1>
+        <p>ผู้ใช้ทั่วไปบันทึกคะแนนและเช็กคะแนนได้ทันที · แอดมินล็อกอินเพื่อแก้ไข/ลบ/จัดการชื่อ</p>
+      </div>
+      <div class="stats" id="topStats"></div>
+    </div>
+
+    <div class="role-bar">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span class="role-pill user" id="roleBadge">ผู้ใช้งานปกติ (ไม่ต้องล็อกอิน)</span>
+        <span class="muted" id="roleHint">ใส่ชื่อ บวก/ลบคะแนน เขียนหมายเหตุ</span>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="ghost sm" id="openLoginBtn">ล็อกอินแอดมิน</button>
+        <button type="button" class="ghost sm admin-only" id="changePassBtn">เปลี่ยนรหัสผ่าน</button>
+        <button type="button" class="ghost sm admin-only" id="resetCredBtn">รีเซ็ตรหัสเดิม</button>
+        <button type="button" class="ghost sm admin-only" id="logoutBtn">ออกจากระบบแอดมิน</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <div class="card-title">บันทึกคะแนน</div>
+          <form id="scoreForm" class="form-grid">
+            <div>
+              <label for="nameInput">USER</label>
+              <input id="nameInput" type="text" list="rosterList" placeholder="พิมพ์หรือเลือกชื่อที่เซฟไว้" required />
+              <datalist id="rosterList"></datalist>
+            </div>
+            <div>
+              <label for="pointsInput">คะแนน</label>
+              <input id="pointsInput" type="number" step="any" placeholder="ใส่คะแนน" required />
+            </div>
+            <div class="form-full">
+              <label for="noteInput">โน้ต</label>
+              <input id="noteInput" type="text" placeholder="เช่น โรลเดี่ยว" />
+            </div>
+            <div class="form-full" style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+              <button type="button" class="ghost admin-only" id="saveNameOnlyBtn">เพิ่มชื่อเข้าสมุด</button>
+              <button type="submit">บันทึกคะแนน</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="toolbar">
+            <div class="card-title" style="margin:0;">สรุปคะแนนรวมทุกรายชื่อ</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <input id="searchInput" type="text" placeholder="ค้นหาชื่อ..." style="width:170px; padding:7px 10px; font-size:14px;" />
+              <button type="button" class="ghost sm admin-only" id="exportCsvBtn">ส่งออก CSV</button>
+              <button type="button" class="danger sm admin-only" id="resetScoresBtn">ล้างคะแนน</button>
+            </div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th style="width:54px;">อันดับ</th>
+                <th>ชื่อ</th>
+                <th class="num" style="width:130px;">คะแนนรวม</th>
+                <th style="width:185px; text-align:right;">การทำงาน</th>
+              </tr>
+            </thead>
+            <tbody id="summaryBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <div class="card lookup-box">
+          <div class="card-title">ตรวจสอบคะแนนของฉัน / รายบุคคล</div>
+          <div class="lookup-row">
+            <input id="lookupInput" type="text" list="rosterList" placeholder="พิมพ์ชื่อเพื่อดูคะแนนตัวเอง..." />
+            <button type="button" class="ghost" id="clearLookupBtn">ล้าง</button>
+          </div>
+          <div id="lookupResult" class="muted" style="margin-top:10px;">พิมพ์ชื่อเพื่อดูคะแนนรวมและประวัติเฉพาะบุคคล</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>รายชื่อที่เซฟไว้</span>
+            <span class="muted" id="rosterCount">0 คน</span>
+          </div>
+          <div class="roster-bar admin-flex">
+            <input id="newRosterInput" type="text" placeholder="แอดมิน: เพิ่มชื่อใหม่..." />
+            <button type="button" class="ghost" id="addRosterBtn">เพิ่มชื่อ</button>
+          </div>
+          <div class="chips" id="rosterChips"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>ประวัติการบันทึก</span>
+            <span class="muted" id="logCount">0 รายการ</span>
+          </div>
+          <div id="historyBody" style="max-height:380px; overflow:auto;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal ล็อกอินแอดมิน -->
+  <div class="modal-backdrop" id="loginModal" aria-hidden="true">
+    <div class="modal">
+      <h3 style="margin:0 0 6px;">ล็อกอินแอดมิน</h3>
+      <p class="muted" style="margin:0 0 14px;">ชื่อผู้ใช้: <strong> -- </strong> · รหัสผ่าน: <strong>--</strong></p>
+      <div id="loginForm">
+        <label for="adminUserInput">ชื่อผู้ใช้</label>
+        <input id="adminUserInput" type="text" placeholder="--" style="width:100%; margin-bottom:10px;" />
+        <label for="adminPassInput">รหัสผ่าน</label>
+        <input id="adminPassInput" type="password" placeholder="--" style="width:100%; margin-bottom:10px;" />
+        <div class="err-text" id="loginError"></div>
+        <div style="display:flex; gap:8px; justify-content:flex-end;">
+          <button type="button" class="ghost" id="cancelLoginBtn">ยกเลิก</button>
+          <button type="button" id="submitLoginBtn">เข้าสู่ระบบ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'score_tracker_v4';
+    const ROLE_KEY = 'score_tracker_role_v1';
+    const CRED_KEY = 'score_tracker_admin_cred_v4';
+    const DEFAULT_USER = 'admin';
+    const DEFAULT_PASS = 'ad0425';
+
+    let memoryRole = 'user';
+    try {
+      if (sessionStorage.getItem(ROLE_KEY) === 'admin') memoryRole = 'admin';
+    } catch (_) {}
+
+    const state = loadState();
+    const $ = (id) => document.getElementById(id);
+    const isAdmin = () => memoryRole === 'admin';
+
+    function getAdminCred() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(CRED_KEY) || 'null');
+        if (saved && typeof saved.username === 'string' && typeof saved.password === 'string') {
+          return { username: saved.username.trim(), password: saved.password.trim() };
+        }
+      } catch (_) {}
+      return { username: DEFAULT_USER, password: DEFAULT_PASS };
+    }
+
+    function setAdminCred(username, password) {
+      try {
+        localStorage.setItem(CRED_KEY, JSON.stringify({ username: username.trim(), password: password.trim() }));
+      } catch (_) {}
+    }
+
+    function normName(raw) {
+      return String(raw || '').trim().replace(/\s+/g, ' ');
+    }
+    function roundNum(n) {
+      return Number(Number(n).toFixed(6));
+    }
+    function fmtNum(n) {
+      return roundNum(n).toLocaleString('th-TH');
+    }
+    function esc(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function loadState() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (raw && typeof raw === 'object') {
+          return {
+            roster: Array.isArray(raw.roster) ? raw.roster : [],
+            logs: Array.isArray(raw.logs) ? raw.logs : []
+          };
+        }
+      } catch (_) {}
+      return { roster: [], logs: [] };
+    }
+
+    function save() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+    }
+
+    function setRole(role) {
+      memoryRole = role === 'admin' ? 'admin' : 'user';
+      try {
+        sessionStorage.setItem(ROLE_KEY, memoryRole);
+      } catch (_) {}
+      applyRoleUI();
+      render();
+    }
+
+    function applyRoleUI() {
+      document.body.classList.toggle('is-admin', isAdmin());
+      const badge = $('roleBadge');
+      const hint = $('roleHint');
+      if (isAdmin()) {
+        badge.className = 'role-pill admin';
+        badge.textContent = 'แอดมิน (ล็อกอินแล้ว)';
+        hint.textContent = 'แก้ไข/ลบคะแนน เปลี่ยนชื่อผู้ใช้ ล้างข้อมูล และส่งออก CSV ได้';
+        $('openLoginBtn').style.display = 'none';
+      } else {
+        badge.className = 'role-pill user';
+        badge.textContent = 'ผู้ใช้งานปกติ (ไม่ต้องล็อกอิน)';
+        hint.textContent = 'ใส่ชื่อ บวก/ลบคะแนน เขียนหมายเหตุ และดูคะแนนได้';
+        $('openLoginBtn').style.display = 'inline-flex';
+      }
+    }
+
+    function ensureRoster(name) {
+      const n = normName(name);
+      if (!n) return '';
+      const exists = state.roster.find((x) => x.toLowerCase() === n.toLowerCase());
+      if (!exists) {
+        state.roster.push(n);
+        state.roster.sort((a, b) => a.localeCompare(b, 'th'));
+        return n;
+      }
+      return exists;
+    }
+
+    function computeTotals() {
+      const totals = {};
+      const counts = {};
+      for (const n of state.roster) {
+        totals[n] = 0;
+        counts[n] = 0;
+      }
+      for (const l of state.logs) {
+        const n = ensureRoster(l.name);
+        l.name = n;
+        totals[n] = roundNum((totals[n] || 0) + Number(l.delta || 0));
+        counts[n] = (counts[n] || 0) + 1;
+      }
+      return { totals, counts };
+    }
+
+    function addLog(rawName, delta, note = '') {
+      const name = ensureRoster(rawName);
+      const val = Number(delta);
+      if (!name || !Number.isFinite(val) || val === 0) return;
+
+      state.logs.unshift({
+        id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}_${Math.random().toString(36).slice(2)}`,
+        name,
+        delta: roundNum(val),
+        note: String(note || '').trim(),
+        by: isAdmin() ? 'admin' : 'user',
+        time: new Date().toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })
+      });
+      save();
+      render();
+    }
+
+    function renameUser(oldName, newRawName) {
+      if (!isAdmin()) return;
+      const nextName = normName(newRawName);
+      if (!nextName || nextName === oldName) return;
+
+      const conflict = state.roster.find((x) => x !== oldName && x.toLowerCase() === nextName.toLowerCase());
+      const finalName = conflict || nextName;
+
+      state.roster = state.roster.filter((x) => x !== oldName);
+      if (!state.roster.includes(finalName)) state.roster.push(finalName);
+      state.roster.sort((a, b) => a.localeCompare(b, 'th'));
+
+      state.logs.forEach((l) => {
+        if (l.name === oldName) l.name = finalName;
+      });
+      if ($('lookupInput').value === oldName) $('lookupInput').value = finalName;
+      save();
+      render();
+    }
+
+    function renderLookup(totals, counts) {
+      const q = normName($('lookupInput').value).toLowerCase();
+      const box = $('lookupResult');
+      if (!q) {
+        box.className = 'muted';
+        box.style.marginTop = '10px';
+        box.innerHTML = 'พิมพ์ชื่อเพื่อดูคะแนนรวมและประวัติเฉพาะบุคคล';
+        return;
+      }
+      const matched = Object.keys(totals).find((k) => k.toLowerCase() === q)
+        || Object.keys(totals).find((k) => k.toLowerCase().includes(q));
+      if (!matched) {
+        box.className = 'muted';
+        box.style.marginTop = '10px';
+        box.innerHTML = `ไม่พบชื่อ "<strong>${esc($('lookupInput').value)}</strong>"`;
+        return;
+      }
+      const score = totals[matched] ?? 0;
+      const cnt = counts[matched] ?? 0;
+      const mine = state.logs.filter((l) => l.name === matched).slice(0, 5);
+      const cls = score > 0 ? 'pos' : score < 0 ? 'neg' : '';
+
+      box.className = '';
+      box.innerHTML = `
+        <div class="lookup-result">
+          <div>
+            <div style="font-weight:700; font-size:16px;">${esc(matched)}</div>
+            <div class="muted">บันทึกทั้งหมด ${cnt} ครั้ง</div>
+          </div>
+          <div class="score-big ${cls}">${score > 0 ? '+' : ''}${fmtNum(score)}</div>
+        </div>
+        ${mine.length ? `
+          <div style="margin-top:10px; font-size:13px;">
+            ${mine.map((r) => `
+              <div style="display:flex; justify-content:space-between; gap:8px; padding:4px 0; border-bottom:1px dashed var(--border);">
+                <span><span class="badge ${r.delta >= 0 ? 'pos' : 'neg'}">${r.delta >= 0 ? '+' : ''}${fmtNum(r.delta)}</span> ${esc(r.note || 'ไม่มีหมายเหตุ')}</span>
+                <span class="muted">${esc(r.time)}</span>
+              </div>
+            `).join('')}
+          </div>
+        ` : '<div class="muted" style="margin-top:8px;">ยังไม่มีประวัติคะแนน</div>'}
+      `;
+    }
+
+    function render() {
+      const { totals, counts } = computeTotals();
+      const names = Object.keys(totals);
+
+      $('rosterList').innerHTML = state.roster.map((n) => `<option value="${esc(n)}"></option>`).join('');
+
+      $('rosterCount').textContent = `${state.roster.length} คน`;
+      $('rosterChips').innerHTML = state.roster.length
+        ? state.roster.map((n) => `
+            <span class="chip" data-pick="${esc(n)}" title="คลิกเพื่อเลือกชื่อ">
+              <span>${esc(n)}</span>
+              ${isAdmin() ? `
+                <span class="act edit" data-rename="${esc(n)}" title="เปลี่ยนชื่อ">✎</span>
+                <span class="act del" data-remove-roster="${esc(n)}" title="ลบชื่อ">×</span>
+              ` : ''}
+            </span>
+          `).join('')
+        : '<span class="muted">ยังไม่มีรายชื่อ</span>';
+
+      const sorted = names
+        .map((name) => ({ name, total: totals[name], count: counts[name] }))
+        .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'th'));
+
+      let rank = 0, prev = null;
+      const ranked = sorted.map((r, i) => {
+        if (r.total !== prev) { rank = i + 1; prev = r.total; }
+        return { ...r, rank };
+      });
+
+      const maxPos = Math.max(1, ...ranked.map((r) => Math.max(0, r.total)));
+      const q = $('searchInput').value.trim().toLowerCase();
+      const rows = q ? ranked.filter((r) => r.name.toLowerCase().includes(q)) : ranked;
+
+      $('summaryBody').innerHTML = rows.length ? rows.map((r) => {
+        const pct = r.total > 0 ? Math.min(100, Math.round((r.total / maxPos) * 100)) : 0;
+        const cls = r.total > 0 ? 'pos' : r.total < 0 ? 'neg' : '';
+        return `
+          <tr data-name="${esc(r.name)}">
+            <td><strong>#${r.rank}</strong></td>
+            <td>
+              <div style="font-weight:600;">${esc(r.name)}</div>
+              <div class="muted">${r.count} ครั้ง</div>
+            </td>
+            <td class="num">
+              <span class="${cls}">${fmtNum(r.total)}</span>
+              <div class="bar-wrap"><div class="bar-fill" style="width:${pct}%;"></div></div>
+            </td>
+            <td>
+              <div class="actions">
+                <button type="button" class="ghost sm" data-inspect="1">ดูคะแนน</button>
+                ${isAdmin() ? `
+                  <button type="button" class="ghost sm" data-delta="1">+1</button>
+                  <button type="button" class="ghost sm" data-delta="-1">-1</button>
+                  <button type="button" class="ghost sm" data-rename-row="1" title="แก้ชื่อ">แก้ชื่อ</button>
+                ` : ''}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('') : `<tr><td colspan="4" class="muted" style="text-align:center; padding:22px;">ยังไม่มีข้อมูลคะแนน</td></tr>`;
+
+      const sumAll = Object.values(totals).reduce((a, b) => a + b, 0);
+      const leader = ranked[0];
+      $('topStats').innerHTML = `
+        <div class="stat-pill">รายชื่อ: <strong>${state.roster.length}</strong></div>
+        <div class="stat-pill">คะแนนรวม: <strong>${fmtNum(sumAll)}</strong></div>
+        ${leader && leader.count ? `<div class="stat-pill">นำอยู่: <strong>${esc(leader.name)}</strong> (${fmtNum(leader.total)})</div>` : ''}
+      `;
+
+      $('logCount').textContent = `${state.logs.length} รายการ`;
+      $('historyBody').innerHTML = state.logs.length ? state.logs.slice(0, 80).map((l) => `
+        <div class="log-item" data-log-id="${esc(l.id)}">
+          <div>
+            <div>
+              <strong>${esc(l.name)}</strong>
+              <span class="badge ${l.delta >= 0 ? 'pos' : 'neg'}">${l.delta >= 0 ? '+' : ''}${fmtNum(l.delta)}</span>
+              <span class="muted">· ${esc(l.time)}</span>
+            </div>
+            <div class="log-note">${esc(l.note || 'ไม่มีหมายเหตุ')}</div>
+          </div>
+          ${isAdmin() ? `
+            <div style="display:flex; gap:4px;">
+              <button type="button" class="ghost sm" data-edit-log="${esc(l.id)}">แก้ไข</button>
+              <button type="button" class="ghost sm" data-del-log="${esc(l.id)}">ลบ</button>
+            </div>
+          ` : ''}
+        </div>
+      `).join('') : '<div class="muted">ยังไม่มีประวัติการบันทึก</div>';
+
+      renderLookup(totals, counts);
+    }
+
+    function attemptAdminLogin() {
+      const cred = getAdminCred();
+      const u = $('adminUserInput').value.trim().toLowerCase();
+      const p = $('adminPassInput').value.trim();
+      if (u === cred.username.toLowerCase() && p === cred.password) {
+        $('loginModal').classList.remove('open');
+        $('loginError').textContent = '';
+        setRole('admin');
+      } else {
+        $('loginError').textContent = 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
+      }
+    }
+
+    // Modal Login
+    $('openLoginBtn').addEventListener('click', () => {
+      $('adminUserInput').value = '';
+      $('adminPassInput').value = '';
+      $('loginError').textContent = '';
+      $('loginModal').classList.add('open');
+      $('adminUserInput').focus();
+    });
+    $('cancelLoginBtn').addEventListener('click', () => $('loginModal').classList.remove('open'));
+    $('loginModal').addEventListener('click', (e) => {
+      if (e.target === $('loginModal')) $('loginModal').classList.remove('open');
+    });
+    $('submitLoginBtn').addEventListener('click', attemptAdminLogin);
+    $('adminPassInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') attemptAdminLogin();
+    });
+    $('logoutBtn').addEventListener('click', () => setRole('user'));
+    $('changePassBtn').addEventListener('click', () => {
+      if (!isAdmin()) return;
+      const cred = getAdminCred();
+      const nextPass = prompt('ตั้งรหัสผ่านแอดมินใหม่ (อย่างน้อย 4 ตัว):', cred.password);
+      if (!nextPass || nextPass.trim().length < 4) return alert('กรุณากรอกรหัสผ่านอย่างน้อย 4 ตัว');
+      setAdminCred(cred.username, nextPass.trim());
+      alert('เปลี่ยนรหัสผ่านแอดมินเรียบร้อยแล้ว');
+    });
+    $('resetCredBtn').addEventListener('click', () => {
+      if (!isAdmin()) return;
+      setAdminCred(DEFAULT_USER, DEFAULT_PASS);
+      alert('รีเซ็ตรหัสผ่านกลับเป็น ad0425 แล้ว');
+    });
+
+    // Score Form
+    $('scoreForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const n = normName($('nameInput').value);
+      addLog(n, $('pointsInput').value, $('noteInput').value);
+      $('lookupInput').value = n;
+      $('pointsInput').value = '';
+      $('noteInput').value = '';
+      $('pointsInput').focus();
+    });
+
+    $('saveNameOnlyBtn').addEventListener('click', () => {
+      if (!isAdmin()) return;
+      const n = ensureRoster($('nameInput').value);
+      if (!n) return $('nameInput').focus();
+      save();
+      render();
+    });
+
+    $('addRosterBtn').addEventListener('click', () => {
+      if (!isAdmin()) return;
+      const n = ensureRoster($('newRosterInput').value);
+      if (!n) return $('newRosterInput').focus();
+      $('newRosterInput').value = '';
+      save();
+      render();
+    });
+
+    $('rosterChips').addEventListener('click', (e) => {
+      const ren = e.target.closest('[data-rename]');
+      if (ren) {
+        if (!isAdmin()) return;
+        const oldName = ren.dataset.rename;
+        const next = prompt(`เปลี่ยนชื่อ "${oldName}" เป็น:`, oldName);
+        if (next !== null) renameUser(oldName, next);
+        return;
+      }
+      const rem = e.target.closest('[data-remove-roster]');
+      if (rem) {
+        if (!isAdmin()) return;
+        const target = rem.dataset.removeRoster;
+        if (!confirm(`ลบชื่อ "${target}" ออกจากสมุดรายชื่อใช่ไหม?`)) return;
+        state.roster = state.roster.filter((x) => x !== target);
+        save();
+        render();
+        return;
+      }
+      const pick = e.target.closest('[data-pick]');
+      if (pick) {
+        const name = pick.dataset.pick;
+        $('nameInput').value = name;
+        $('lookupInput').value = name;
+        render();
+      }
+    });
+
+    $('summaryBody').addEventListener('click', (e) => {
+      const tr = e.target.closest('tr');
+      if (!tr) return;
+      const name = tr.dataset.name;
+      if (e.target.closest('[data-inspect]')) {
+        $('lookupInput').value = name;
+        render();
+        return;
+      }
+      if (!isAdmin()) return;
+      if (e.target.closest('[data-rename-row]')) {
+        const next = prompt(`เปลี่ยนชื่อ "${name}" เป็น:`, name);
+        if (next !== null) renameUser(name, next);
+        return;
+      }
+      const deltaBtn = e.target.closest('[data-delta]');
+      if (deltaBtn) addLog(name, Number(deltaBtn.dataset.delta), 'แอดมินปรับด่วน');
+    });
+
+    $('historyBody').addEventListener('click', (e) => {
+      if (!isAdmin()) return;
+      const editBtn = e.target.closest('[data-edit-log]');
+      if (editBtn) {
+        const log = state.logs.find((l) => l.id === editBtn.dataset.editLog);
+        if (!log) return;
+        const nextDelta = prompt(`แก้ไขคะแนนของ "${log.name}" (+ หรือ -):`, String(log.delta));
+        if (nextDelta === null) return;
+        const val = Number(nextDelta);
+        if (!Number.isFinite(val) || val === 0) return alert('คะแนนต้องเป็นตัวเลขที่ไม่ใช่ 0');
+        const nextNote = prompt('แก้ไขหมายเหตุ:', log.note || '');
+        if (nextNote === null) return;
+        log.delta = roundNum(val);
+        log.note = nextNote.trim();
+        save();
+        render();
+        return;
+      }
+      const delBtn = e.target.closest('[data-del-log]');
+      if (delBtn) {
+        if (!confirm('ลบรายการคะแนนนี้ใช่ไหม?')) return;
+        state.logs = state.logs.filter((l) => l.id !== delBtn.dataset.delLog);
+        save();
+        render();
+      }
+    });
+
+    $('lookupInput').addEventListener('input', render);
+    $('clearLookupBtn').addEventListener('click', () => { $('lookupInput').value = ''; render(); });
+    $('searchInput').addEventListener('input', render);
+
+    $('exportCsvBtn').addEventListener('click', () => {
+      if (!isAdmin()) return;
+      const { totals, counts } = computeTotals();
+      const rows = [['อันดับ', 'ชื่อ', 'คะแนนรวม', 'จำนวนครั้ง']];
+      Object.entries(totals)
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'th'))
+        .forEach(([name, total], i) => rows.push([i + 1, name, total, counts[name] || 0]));
+      const csv = '\uFEFF' + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `scores-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    $('resetScoresBtn').addEventListener('click', () => {
+      if (!isAdmin()) return;
+      if (!confirm('ล้างคะแนนและประวัติทั้งหมดใช่ไหม? (รายชื่อจะยังอยู่)')) return;
+      state.logs = [];
+      save();
+      render();
+    });
+
+    applyRoleUI();
+    render();
+  </script>
+</body>
+</html>
